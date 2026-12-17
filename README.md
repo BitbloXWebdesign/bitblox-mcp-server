@@ -2,6 +2,8 @@
 
 [![Glama MCP Server](https://glama.ai/mcp/connectors/nl.bitblox.mcp/bitblo-x-remote-mcp-server/badge)](https://glama.ai/mcp/connectors/nl.bitblox.mcp/bitblo-x-remote-mcp-server)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-bitbloxwebdesign-bitblox-mcp-server-d91b1e95/badge.svg)](https://www.tensorblock.co/mcp/servers/github-bitbloxwebdesign-bitblox-mcp-server-d91b1e95)
+
 Zero-install, zero-API-key hosted [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server over **Streamable HTTP** (`https://mcp.bitblox.nl/mcp`).
 
 Connect Claude, Cursor, VS Code, or Windsurf in seconds to **10 live read-only tools** and **3 built-in prompts** covering LLM pricing, CVE/OSV dependency security, npm/PyPI releases, domain DNS/SPF/DMARC audits, EU VIES VAT validation, ECB forex rates, academic papers, remote tech jobs, real-time news, and live sports scores.
