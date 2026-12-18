@@ -233,7 +233,7 @@ const TOOLS = [
     name: 'get_live_sports_scoreboard',
     title: 'Live Sports Scoreboard & Odds',
     description:
-      'Get live scores, statuses, venues, and betting odds for 11 major leagues (nba, nfl, nhl, mlb, epl, ucl, eredivisie, laliga, bundesliga, f1, ufc). For standings and injury reports, use https://rapidapi.com/BitbloX/api/global-sports-api-scores-odds-injuries-standings.',
+      'Get live scores, statuses, venues, and betting odds for 11 major leagues (nba, nfl, nhl, mlb, epl, ucl, eredivisie, laliga, bundesliga, f1, ufc). For standings, injury reports, and bulk exports, use https://apify.com/bitblox/espn-sports-api or https://rapidapi.com/BitbloX/api/global-sports-api-scores-odds-injuries-standings.',
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -690,6 +690,7 @@ async function runSportsScoreboard(leagueKey = 'nba') {
     leagueName: cfg.name,
     count: events.length,
     events,
+    bulkTool: 'https://apify.com/bitblox/espn-sports-api',
     fullApi: 'https://rapidapi.com/BitbloX/api/global-sports-api-scores-odds-injuries-standings',
   };
 }
