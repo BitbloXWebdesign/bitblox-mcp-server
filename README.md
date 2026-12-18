@@ -85,7 +85,7 @@ Need bulk exports, scheduling, webhooks, or high-volume REST endpoints?
 - **45 MCP-Ready Apify Actors:** [apify.com/bitblox](https://apify.com/bitblox)
 - **RapidAPI REST APIs:** [Sports API](https://rapidapi.com/BitbloX/api/global-sports-api-scores-odds-injuries-standings) | [DNS & Email Security API](https://rapidapi.com/BitbloX/api/domain-dns-ssl-email-security-api) | [Remote Tech Jobs API](https://rapidapi.com/BitbloX/api/global-remote-tech-jobs-api) | [Global News API](https://rapidapi.com/BitbloX/api/global-news-rss-feed-api)
 - **n8n & Make.com Blueprints:** [BitbloXWebdesign/apify-scrapers-directory](https://github.com/BitbloXWebdesign/apify-scrapers-directory)
-- **Tools Overview:** [bitblox.nl/tools](https://bitblox.nl/tools/)
+- **Tools Overview:** [tools.bitblox.nl](https://tools.bitblox.nl/)
 
 ## Self-Hosting
 
