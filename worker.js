@@ -820,9 +820,11 @@ function getPromptMessages(name, args = {}) {
 // Lightweight per-IP rate limit & anti-polling cooldown (exempts initialize/ping/tools/list)
 const RATE_HOURLY_LIMIT = 10;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
+const RATE_DAILY_LIMIT = 20;
+const RATE_DAILY_MS = 24 * 60 * 60 * 1000;
 const RATE_BURST_LIMIT = 4;
 const RATE_BURST_MS = 10 * 1000;
-const RATE_BAN_MS = 6 * 60 * 60 * 1000;
+const RATE_BAN_MS = 24 * 60 * 60 * 1000;
 const _rateMap = new Map();
 
 function checkRateLimit(ip) {
@@ -830,12 +832,20 @@ function checkRateLimit(ip) {
   const now = Date.now();
   if (_rateMap.size > 2000) {
     for (const [k, v] of _rateMap) {
-      if (v.bannedUntil < now && v.windowReset < now) _rateMap.delete(k);
+      if (v.bannedUntil < now && v.dayReset < now) _rateMap.delete(k);
     }
   }
   let st = _rateMap.get(ip);
   if (!st) {
-    st = { count: 0, windowReset: now + RATE_WINDOW_MS, recent: [], strikes: 0, bannedUntil: 0 };
+    st = {
+      count: 0,
+      windowReset: now + RATE_WINDOW_MS,
+      dayCount: 0,
+      dayReset: now + RATE_DAILY_MS,
+      recent: [],
+      strikes: 0,
+      bannedUntil: 0,
+    };
     _rateMap.set(ip, st);
   }
   if (st.bannedUntil > now) {
@@ -844,28 +854,42 @@ function checkRateLimit(ip) {
   }
   if (now >= st.windowReset) {
     st.count = 0;
-    st.strikes = 0;
     st.windowReset = now + RATE_WINDOW_MS;
+  }
+  if (now >= st.dayReset) {
+    st.dayCount = 0;
+    st.strikes = 0;
+    st.dayReset = now + RATE_DAILY_MS;
   }
   st.recent = st.recent.filter((ts) => now - ts < RATE_BURST_MS);
   if (st.recent.length >= RATE_BURST_LIMIT) {
     st.strikes += 1;
     if (st.strikes >= 3) {
       st.bannedUntil = now + RATE_BAN_MS;
-      return { allowed: false, reason: 'cooldown', retryAfterMinutes: 360 };
+      return { allowed: false, reason: 'cooldown', retryAfterMinutes: 1440 };
     }
     return { allowed: false, reason: 'burst', retryAfterMinutes: 1 };
+  }
+  if (st.dayCount >= RATE_DAILY_LIMIT) {
+    st.strikes += 1;
+    if (st.strikes >= 3) {
+      st.bannedUntil = now + RATE_BAN_MS;
+      return { allowed: false, reason: 'cooldown', retryAfterMinutes: 1440 };
+    }
+    const minsLeft = Math.max(1, Math.ceil((st.dayReset - now) / 60000));
+    return { allowed: false, reason: 'daily', retryAfterMinutes: minsLeft };
   }
   if (st.count >= RATE_HOURLY_LIMIT) {
     st.strikes += 1;
     if (st.strikes >= 3) {
       st.bannedUntil = now + RATE_BAN_MS;
-      return { allowed: false, reason: 'cooldown', retryAfterMinutes: 360 };
+      return { allowed: false, reason: 'cooldown', retryAfterMinutes: 1440 };
     }
     const minsLeft = Math.max(1, Math.ceil((st.windowReset - now) / 60000));
     return { allowed: false, reason: 'hourly', retryAfterMinutes: minsLeft };
   }
   st.count += 1;
+  st.dayCount += 1;
   st.recent.push(now);
   return { allowed: true };
 }
@@ -994,6 +1018,8 @@ export default {
             ? `Free tier temporarily paused due to repeated automated requests (${rl.retryAfterMinutes} min cooldown). For continuous polling or high-volume access, upgrade via RapidAPI (https://tools.bitblox.nl/apis/) or Apify (https://apify.com/bitblox).`
             : rl.reason === 'burst'
             ? `Too many rapid requests (max ${RATE_BURST_LIMIT} calls per 10 seconds on free tier). For high-volume access, use RapidAPI (https://tools.bitblox.nl/apis/) or Apify (https://apify.com/bitblox).`
+            : rl.reason === 'daily'
+            ? `Free tier daily limit reached (${RATE_DAILY_LIMIT} calls per 24h, resets in ~${rl.retryAfterMinutes} min). For continuous or bulk usage, use RapidAPI (https://tools.bitblox.nl/apis/) or Apify (https://apify.com/bitblox).`
             : `Free tier hourly limit reached (${RATE_HOURLY_LIMIT} calls/hour, resets in ~${rl.retryAfterMinutes} min). For continuous or bulk usage, use RapidAPI (https://tools.bitblox.nl/apis/) or Apify (https://apify.com/bitblox).`;
         return jsonRpcResult(id, {
           isError: true,
