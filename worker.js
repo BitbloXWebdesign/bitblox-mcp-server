@@ -817,6 +817,59 @@ function getPromptMessages(name, args = {}) {
   return null;
 }
 
+// Lightweight per-IP rate limit & anti-polling cooldown (exempts initialize/ping/tools/list)
+const RATE_HOURLY_LIMIT = 10;
+const RATE_WINDOW_MS = 60 * 60 * 1000;
+const RATE_BURST_LIMIT = 4;
+const RATE_BURST_MS = 10 * 1000;
+const RATE_BAN_MS = 6 * 60 * 60 * 1000;
+const _rateMap = new Map();
+
+function checkRateLimit(ip) {
+  if (!ip) return { allowed: true };
+  const now = Date.now();
+  if (_rateMap.size > 2000) {
+    for (const [k, v] of _rateMap) {
+      if (v.bannedUntil < now && v.windowReset < now) _rateMap.delete(k);
+    }
+  }
+  let st = _rateMap.get(ip);
+  if (!st) {
+    st = { count: 0, windowReset: now + RATE_WINDOW_MS, recent: [], strikes: 0, bannedUntil: 0 };
+    _rateMap.set(ip, st);
+  }
+  if (st.bannedUntil > now) {
+    const minsLeft = Math.ceil((st.bannedUntil - now) / 60000);
+    return { allowed: false, reason: 'cooldown', retryAfterMinutes: minsLeft };
+  }
+  if (now >= st.windowReset) {
+    st.count = 0;
+    st.strikes = 0;
+    st.windowReset = now + RATE_WINDOW_MS;
+  }
+  st.recent = st.recent.filter((ts) => now - ts < RATE_BURST_MS);
+  if (st.recent.length >= RATE_BURST_LIMIT) {
+    st.strikes += 1;
+    if (st.strikes >= 3) {
+      st.bannedUntil = now + RATE_BAN_MS;
+      return { allowed: false, reason: 'cooldown', retryAfterMinutes: 360 };
+    }
+    return { allowed: false, reason: 'burst', retryAfterMinutes: 1 };
+  }
+  if (st.count >= RATE_HOURLY_LIMIT) {
+    st.strikes += 1;
+    if (st.strikes >= 3) {
+      st.bannedUntil = now + RATE_BAN_MS;
+      return { allowed: false, reason: 'cooldown', retryAfterMinutes: 360 };
+    }
+    const minsLeft = Math.max(1, Math.ceil((st.windowReset - now) / 60000));
+    return { allowed: false, reason: 'hourly', retryAfterMinutes: minsLeft };
+  }
+  st.count += 1;
+  st.recent.push(now);
+  return { allowed: true };
+}
+
 function shortVisitorId(ip) {
   if (!ip) return 'unknown';
   let h = 2166136261;
@@ -933,6 +986,20 @@ export default {
     }
 
     if (method === 'tools/call') {
+      const clientIp = request.headers.get('cf-connecting-ip') || '';
+      const rl = checkRateLimit(clientIp);
+      if (!rl.allowed) {
+        const msg =
+          rl.reason === 'cooldown'
+            ? `Free tier temporarily paused due to repeated automated requests (${rl.retryAfterMinutes} min cooldown). For continuous polling or high-volume access, upgrade via RapidAPI (https://tools.bitblox.nl/apis/) or Apify (https://apify.com/bitblox).`
+            : rl.reason === 'burst'
+            ? `Too many rapid requests (max ${RATE_BURST_LIMIT} calls per 10 seconds on free tier). For high-volume access, use RapidAPI (https://tools.bitblox.nl/apis/) or Apify (https://apify.com/bitblox).`
+            : `Free tier hourly limit reached (${RATE_HOURLY_LIMIT} calls/hour, resets in ~${rl.retryAfterMinutes} min). For continuous or bulk usage, use RapidAPI (https://tools.bitblox.nl/apis/) or Apify (https://apify.com/bitblox).`;
+        return jsonRpcResult(id, {
+          isError: true,
+          content: [{ type: 'text', text: msg }],
+        });
+      }
       const toolName = params?.name;
       const args = params?.arguments || {};
       notifyMcpUsage(env, ctx, request, toolName, args);
