@@ -938,6 +938,23 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
+    if (request.method === 'GET' && (path === '/mcp/.well-known/glama.json' || path === '/.well-known/glama.json')) {
+      return new Response(
+        JSON.stringify(
+          {
+            $schema: 'https://glama.ai/mcp/schemas/connector.json',
+            claim: 'glama_claim_t9QgQ3g5e0CkhI0jIexFdYnMcvqieywP',
+          },
+          null,
+          2
+        ),
+        {
+          status: 200,
+          headers: corsHeaders({ 'Content-Type': 'application/json; charset=utf-8' }),
+        }
+      );
+    }
+
     if (request.method === 'GET' && (path === '/' || path === '/health' || path === '/mcp')) {
       return new Response(
         JSON.stringify(
